@@ -1,6 +1,6 @@
 [package]
 name = "jupiter-swap-api-client"
-version = "0.2.0"
+version = "0.3.0"
 description = "Jupiter Swap API rust client"
 license = "Apache-2.0"
 edition = { workspace = true }
