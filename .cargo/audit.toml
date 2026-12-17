@@ -1,0 +1,7 @@
+[advisories]
+ignore = [
+    # Only the example pulls in curve25519-dalek 4.1.3 via solana-rpc-client.
+    # Its affected AVX-512 backend requires nightly. This workspace pins stable Rust.
+    # Revisit if the toolchain changes or Solana upgrades to a patched version (>=5.1.0).
+    "RUSTSEC-2026-0620",
+]
