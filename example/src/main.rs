@@ -6,9 +6,10 @@ use jupiter_swap_api_client::{
     quote::QuoteRequest, swap::SwapRequest, transaction_config::TransactionConfig,
     JupiterSwapApiClient,
 };
-use solana_client::nonblocking::rpc_client::RpcClient;
-use solana_sdk::{pubkey, transaction::VersionedTransaction};
-use solana_sdk::{pubkey::Pubkey, signature::NullSigner};
+use solana_pubkey::{pubkey, Pubkey};
+use solana_rpc_client::nonblocking::rpc_client::RpcClient;
+use solana_signer::null_signer::NullSigner;
+use solana_transaction::versioned::VersionedTransaction;
 
 // --- CONSTANTS: MINT ADDRESSES AND WALLET ---
 
@@ -22,13 +23,14 @@ pub const TEST_WALLET: Pubkey = pubkey!("2AQdpHJ2JpcEgPiATUXjQxA8QmafFegfQwSLWSp
 // Use anyhow::Result for ergonomic error handling throughout the asynchronous main function.
 async fn main() -> Result<()> {
     // Determine the Jupiter API base URL, falling back to the standard endpoint.
-    let api_base_url = env::var("API_BASE_URL").unwrap_or_else(|_| "https://quote-api.jup.ag/v6".into());
+    let api_base_url =
+        env::var("API_BASE_URL").unwrap_or_else(|_| "https://quote-api.jup.ag/v6".into());
     println!("Using Jupiter base url: {}", api_base_url);
 
     let jupiter_swap_api_client = JupiterSwapApiClient::new(api_base_url);
 
     // --- 1. GET /quote ---
-    
+
     // Request a quote for swapping 1,000,000 USDC (6 decimals) into SOL (native mint).
     let quote_request = QuoteRequest {
         amount: 1_000_000,
@@ -53,24 +55,28 @@ async fn main() -> Result<()> {
     };
 
     let swap_response = jupiter_swap_api_client.swap(&swap_request, None).await?;
-    println!("Raw serialized transaction length: {}", swap_response.swap_transaction.len());
+    println!(
+        "Raw serialized transaction length: {}",
+        swap_response.swap_transaction.len()
+    );
 
     // Deserialize the raw transaction bytes into a Solana VersionedTransaction struct.
     let versioned_transaction: VersionedTransaction =
-        bincode::deserialize(&swap_response.swap_transaction)?;
+        wincode::deserialize(&swap_response.swap_transaction)?;
 
     // --- 3. SIMULATE TRANSACTION SENDING ---
-    
+
     // NOTE: This part demonstrates the signing and sending flow but will FAIL
     // on the network because the transaction is signed with a NullSigner.
-    
+
     // Create a NullSigner using the test wallet key (does not hold the actual private key).
     let null_signer = NullSigner::new(&TEST_WALLET);
     let signed_versioned_transaction =
         VersionedTransaction::try_new(versioned_transaction.message, &[&null_signer])?;
 
     // Determine the RPC client URL, prioritizing environment variable for flexibility.
-    let rpc_url = env::var("SOLANA_RPC_URL").unwrap_or_else(|_| "https://api.mainnet-beta.solana.com".into());
+    let rpc_url =
+        env::var("SOLANA_RPC_URL").unwrap_or_else(|_| "https://api.mainnet-beta.solana.com".into());
     let rpc_client = RpcClient::new(rpc_url);
 
     // Attempt to send the transaction (expected to fail due to bad signature).
@@ -79,17 +85,19 @@ async fn main() -> Result<()> {
         .await
     {
         Ok(_) => println!("Unexpected success! (Check why the NullSigner worked)"),
-        Err(error) => println!("Transaction failed as expected (Signature verification failed): {error}"),
+        Err(error) => {
+            println!("Transaction failed as expected (Signature verification failed): {error}")
+        }
     }
 
     // --- 4. POST /swap-instructions ---
-    
+
     // Alternatively, request only the instruction details (not the serialized transaction).
     let swap_instructions = jupiter_swap_api_client
         .swap_instructions(&swap_request)
         .await?;
-        
+
     println!("\nSwap Instructions Details: {swap_instructions:?}");
-    
+
     Ok(())
 }

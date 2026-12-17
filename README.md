@@ -8,12 +8,14 @@ The `jup-swap-api-client` is a Rust client library designed to simplify the inte
 
 To use the `jup-swap-api-client` crate in your Rust project, follow these simple steps:
 
-Add the crate to your `Cargo.toml`:
+Add the client and the dependencies used in the example to your `Cargo.toml`.
 
-    ```toml
-    [dependencies]
-    jupiter-swap-api-client = { git = "https://github.com/jup-ag/jupiter-swap-api-client.git", package = "jupiter-swap-api-client"}
-    ```
+```toml
+[dependencies]
+jupiter-swap-api-client = { git = "https://github.com/jup-ag/jupiter-swap-api-client.git" }
+solana-pubkey = "4.4"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
 
 ## Examples
 
@@ -24,7 +26,7 @@ use jupiter_swap_api_client::{
     quote::QuoteRequest, swap::SwapRequest, transaction_config::TransactionConfig,
     JupiterSwapApiClient,
 };
-use solana_sdk::pubkey::Pubkey;
+use solana_pubkey::{pubkey, Pubkey};
 
 const USDC_MINT: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 const NATIVE_MINT: Pubkey = pubkey!("So11111111111111111111111111111111111111112");
@@ -32,7 +34,7 @@ const TEST_WALLET: Pubkey = pubkey!("2AQdpHJ2JpcEgPiATUXjQxA8QmafFegfQwSLWSprPic
 
 #[tokio::main]
 async fn main() {
-    let jupiter_swap_api_client = JupiterSwapApiClient::new("https://quote-api.jup.ag/v6");
+    let jupiter_swap_api_client = JupiterSwapApiClient::new("https://quote-api.jup.ag/v6".into());
 
     let quote_request = QuoteRequest {
         amount: 1_000_000,
@@ -47,14 +49,12 @@ async fn main() {
     println!("{quote_response:#?}");
 
     // POST /swap
-    let swap_response = jupiter_swap_api_client
-        .swap(&SwapRequest {
-            user_public_key: TEST_WALLET,
-            quote_response: quote_response.clone(),
-            config: TransactionConfig::default(),
-        })
-        .await
-        .unwrap();
+    let swap_request = SwapRequest {
+        user_public_key: TEST_WALLET,
+        quote_response,
+        config: TransactionConfig::default(),
+    };
+    let swap_response = jupiter_swap_api_client.swap(&swap_request, None).await.unwrap();
 
     println!("Raw tx len: {}", swap_response.swap_transaction.len());
 
@@ -62,11 +62,7 @@ async fn main() {
 
     // POST /swap-instructions
     let swap_instructions = jupiter_swap_api_client
-        .swap_instructions(&SwapRequest {
-            user_public_key: TEST_WALLET,
-            quote_response,
-            config: TransactionConfig::default(),
-        })
+        .swap_instructions(&swap_request)
         .await
         .unwrap();
     println!("{swap_instructions:#?}");

@@ -9,7 +9,10 @@ resolver = "2"
 edition = "2021"
 
 [workspace.dependencies]
-solana-sdk = "2"
-solana-client = "2"
-solana-account-decoder = "2"
 anyhow = "1"
+solana-account-decoder-client-types = { version = "4.5", features = ["agave-unstable-api"] }
+solana-instruction = "4"
+solana-pubkey = "4.4"
+solana-rpc-client = { version = "4.5", default-features = false }
+solana-signer = "4"
+solana-transaction = { version = "6", features = ["wincode"] }
